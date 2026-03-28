@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Scatter</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#07070f;touch-action:none;font-family:'Space Mono',monospace;}
+canvas{display:block;position:fixed;top:0;left:0;}
+
+/* ── HUD ── */
+#hud{
+  position:fixed;bottom:0;left:0;right:0;height:72px;
+  background:#07070f;border-top:1px solid #151528;
+  display:flex;align-items:center;justify-content:space-around;z-index:10;
+}
+.hcell{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.hlbl{font-size:9px;letter-spacing:3px;color:#2a2a45;text-transform:uppercase;}
+.hval{font-size:22px;font-weight:700;color:#fff;}
+#tv{font-size:28px;transition:color 0.2s;}
+#tv.warn  {color:#ff6b35;animation:tw 0.4s ease infinite alternate;}
+#tv.danger{color:#ff1744;animation:tw 0.2s ease infinite alternate;}
+@keyframes tw{from{transform:scale(1)}to{transform:scale(1.18)}}
+
+/* tap dots */
+#dots{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:10;min-height:14px;}
+.dot{width:6px;height:6px;border-radius:50%;transition:background 0.15s;}
+.dot.used{background:#ff3344;}.dot.left{background:#00e5ff;}
+
+/* restart btn */
+#restart-btn{
+  position:fixed;top:16px;right:16px;z-index:10;
+  background:transparent;border:1px solid #1e1e38;color:#333;
+  font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;
+  padding:8px 12px;cursor:pointer;text-transform:uppercase;
+  transition:all 0.2s;
+}
+#restart-btn:hover{border-color:#555;color:#fff;}
+#restart-btn.hidden{display:none;}
+
+/* ── SCREENS ── */
+.screen{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;background:#07070f;
+  z-index:30;transition:opacity 0.3s;padding-bottom:80px;
+}
+.screen.off{opacity:0;pointer-events:none;}
+
+/* start */
+#ss .title{font-size:clamp(60px,15vw,96px);font-weight:700;color:#fff;letter-spacing:-5px;line-height:1;}
+#ss .tagline{font-size:11px;letter-spacing:5px;color:#333;margin-top:16px;text-transform:uppercase;}
+#ss .modes{display:flex;gap:12px;margin-top:44px;}
+
+/* complete */
+#cs .big{font-size:clamp(24px,7vw,44px);font-weight:700;color:#fff;letter-spacing:-2px;}
+#cs .stars{font-size:clamp(28px,8vw,48px);margin-top:8px;letter-spacing:10px;}
+#cs .bonus{font-size:10px;letter-spacing:4px;color:#444;margin-top:6px;text-transform:uppercase;}
+#cs .streak{font-size:10px;letter-spacing:3px;color:#ffaa00;background:#ffaa0010;border:1px solid #ffaa0025;padding:6px 18px;margin-top:16px;}
+#cs .pb-badge{font-size:10px;letter-spacing:3px;color:#00e5ff;background:#00e5ff10;border:1px solid #00e5ff25;padding:6px 18px;margin-top:8px;}
+
+/* fail */
+#fs .big{font-size:clamp(24px,7vw,44px);font-weight:700;color:#ff1744;letter-spacing:-2px;}
+#fs .sub{font-size:10px;letter-spacing:4px;color:#333;margin-top:10px;text-transform:uppercase;}
+#fs .hint{font-size:9px;letter-spacing:3px;color:#222;margin-top:20px;}
+
+/* tutorial overlay */
+#tut{
+  position:fixed;inset:0;z-index:20;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding-bottom:100px;transition:opacity 0.5s;
+}
+#tut.off{opacity:0;}
+.tut-ring{
+  width:80px;height:80px;border-radius:50%;
+  border:2px dashed #ffffff30;
+  display:flex;align-items:center;justify-content:center;
+  animation:tr 1.2s ease-in-out infinite;
+}
+@keyframes tr{0%,100%{transform:scale(1);opacity:0.5}50%{transform:scale(1.15);opacity:1}}
+.tut-txt{font-size:10px;letter-spacing:4px;color:#444;margin-top:20px;text-transform:uppercase;text-align:center;}
+.tut-arrow{font-size:18px;color:#ffffff30;margin-bottom:8px;animation:ta 1s ease-in-out infinite alternate;}
+@keyframes ta{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
+
+/* daily badge */
+#daily-badge{
+  position:fixed;top:16px;left:16px;z-index:10;
+  font-size:9px;letter-spacing:2px;color:#ffaa00;
+  background:#ffaa0010;border:1px solid #ffaa0025;padding:6px 10px;
+  text-transform:uppercase;
+}
+#daily-badge.hidden{display:none;}
+
+/* buttons */
+.btn{
+  font-family:'Space Mono',monospace;font-size:11px;letter-spacing:4px;
+  text-transform:uppercase;background:transparent;color:#fff;
+  border:1px solid #2a2a45;padding:13px 32px;cursor:pointer;
+  transition:all 0.2s;
+}
+.btn:hover{border-color:#666;}
+.btn.primary{border-color:#00e5ff33;color:#00e5ff;}
+.btn.primary:hover{border-color:#00e5ff;background:#00e5ff08;}
+
+/* float */
+#float{
+  position:fixed;left:50%;transform:translateX(-50%);top:36%;
+  font-size:20px;font-weight:700;letter-spacing:3px;
+  pointer-events:none;z-index:25;opacity:0;transition:opacity 0.5s;white-space:nowrap;
+}
+
+/* personal best ribbon */
+#pb-strip{
+  position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:10;
+  font-size:9px;letter-spacing:3px;color:#00e5ff50;text-transform:uppercase;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hcell"><span class="hlbl">Level</span><span class="hval" id="lv">1</span></div>
+  <div class="hcell"><span class="hlbl">Taps Left</span><span class="hval" id="tv">—</span></div>
+  <div class="hcell"><span class="hlbl">Score</span><span class="hval" id="sc">0</span></div>
+</div>
+<div id="dots"></div>
+<button id="restart-btn" class="hidden">↺ Restart</button>
+<div id="daily-badge" class="hidden">⚡ Daily</div>
+<div id="pb-strip"></div>
+
+<!-- Tutorial (level 1 only) -->
+<div id="tut" class="off">
+  <div class="tut-arrow">↓</div>
+  <div class="tut-ring">👆</div>
+  <div class="tut-txt">Tap near a ball<br>to push it into<br>its colour hole</div>
+</div>
+
+<!-- Start -->
+<div class="screen" id="ss">
+  <div class="title">SCATTER</div>
+  <div class="tagline">Tap · Push · Sort</div>
+  <div class="modes">
+    <button class="btn primary" id="play-btn">PLAY</button>
+    <button class="btn" id="daily-btn">DAILY ⚡</button>
+  </div>
+</div>
+
+<!-- Level complete -->
+<div class="screen off" id="cs">
+  <div class="big">LEVEL CLEAR</div>
+  <div class="stars" id="cstars">⭐⭐⭐</div>
+  <div class="bonus" id="cbonus"></div>
+  <div class="streak" id="cstreak" style="display:none"></div>
+  <div class="pb-badge" id="cpb" style="display:none">🏆 NEW BEST SCORE</div>
+  <button class="btn primary" id="nb" style="margin-top:36px">NEXT LEVEL →</button>
+</div>
+
+<!-- Fail -->
+<div class="screen off" id="fs">
+  <div class="big">OUT OF TAPS</div>
+  <div class="sub" id="fsub"></div>
+  <div class="hint" id="fhint"></div>
+  <div style="display:flex;gap:12px;margin-top:36px">
+    <button class="btn primary" id="rb">TRY AGAIN</button>
+    <button class="btn" id="fb-quit">QUIT</button>
+  </div>
+</div>
+
+<div id="float"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+// CANVAS
+// ═══════════════════════════════════════════════════════
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+const HUD=72;
+let W,H,PH;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;PH=H-HUD;}
+resize();
+window.addEventListener('resize',()=>{resize();if(phase==='play')rebuildWalls();});
+
+// ═══════════════════════════════════════════════════════
+// AUDIO
+// ═══════════════════════════════════════════════════════
+let AC=null;
+function getAC(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();return AC;}
+function beep(f,d,type='sine',v=0.14,delay=0){
+  try{
+    const a=getAC(),o=a.createOscillator(),g=a.createGain();
+    o.connect(g);g.connect(a.destination);o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,a.currentTime+delay);
+    g.gain.linearRampToValueAtTime(v,a.currentTime+delay+0.01);
+    g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+delay+d);
+    o.start(a.currentTime+delay);o.stop(a.currentTime+delay+d+0.05);
+  }catch(e){}
+}
+const sfx={
+  tap:  ()=>beep(180,0.05,'sine',0.07),
+  sort: (i)=>{const n=[440,554,659,880];beep(n[i%4],0.18,'sine',0.18);beep(n[i%4]*2,0.1,'sine',0.06,0.07);},
+  combo:()=>[440,554,659,880].forEach((f,i)=>beep(f,0.2,'sine',0.16,i*0.055)),
+  win:  ()=>[523,659,784,1047].forEach((f,i)=>beep(f,0.25,'sine',0.18,i*0.08)),
+  fail: ()=>[330,277,220].forEach((f,i)=>beep(f,0.25,'sawtooth',0.1,i*0.09)),
+  warn: ()=>beep(160,0.08,'square',0.07),
+  pb:   ()=>[784,988,1175,1568].forEach((f,i)=>beep(f,0.22,'sine',0.15,i*0.07)),
+};
+
+// ═══════════════════════════════════════════════════════
+// HAPTICS
+// ═══════════════════════════════════════════════════════
+function haptic(pattern){try{navigator.vibrate&&navigator.vibrate(pattern);}catch(e){}}
+
+// ═══════════════════════════════════════════════════════
+// MATTER.JS
+// ═══════════════════════════════════════════════════════
+const{Engine,Runner,Bodies,Body,World}=Matter;
+const eng=Engine.create({gravity:{x:0,y:0}});
+const mrun=Runner.create();Runner.run(mrun,eng);
+let _walls=[];
+function rebuildWalls(){
+  _walls.forEach(w=>World.remove(eng.world,w));
+  const t=80;
+  _walls=[
+    Bodies.rectangle(W/2,-t/2,W+t,t,{isStatic:true,restitution:0.82,friction:0}),
+    Bodies.rectangle(W/2,PH+t/2,W+t,t,{isStatic:true,restitution:0.82,friction:0}),
+    Bodies.rectangle(-t/2,PH/2,t,PH+t,{isStatic:true,restitution:0.82,friction:0}),
+    Bodies.rectangle(W+t/2,PH/2,t,PH+t,{isStatic:true,restitution:0.82,friction:0}),
+  ];
+  World.add(eng.world,_walls);
+}
+
+// ═══════════════════════════════════════════════════════
+// PALETTE
+// ═══════════════════════════════════════════════════════
+const PAL=['#00e5ff','#ff2d9b','#aaff00','#ffaa00'];
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+let phase='idle'; // idle|play|settling|complete|fail
+let level=1, score=0, streak=0, personalBest=0;
+let taps=0, maxTaps=0;
+let balls=[], holes=[], vfx=[];
+let shX=0, shY=0;
+let settleTimer=null;
+let isDailyMode=false;
+let sortTimestamps=[]; // for reliable combo detection
+let tapsEnabled=true;  // FIX: lock taps during settling
+
+const BR=()=>Math.min(W,PH)*0.038;
+const HR=()=>Math.min(W,PH)*0.072;
+
+// ═══════════════════════════════════════════════════════
+// DAILY SEED (date-based deterministic level)
+// ═══════════════════════════════════════════════════════
+function dailySeed(){
+  const d=new Date();
+  return d.getFullYear()*10000+d.getMonth()*100+d.getDate();
+}
+function seededRand(seed){
+  let s=seed;
+  return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff;};
+}
+
+// ═══════════════════════════════════════════════════════
+// DOT UI
+// ═══════════════════════════════════════════════════════
+function rebuildDots(){
+  const d=document.getElementById('dots');d.innerHTML='';
+  const show=Math.min(maxTaps,14);
+  const used=maxTaps-taps;
+  for(let i=0;i<show;i++){
+    const el=document.createElement('div');
+    el.className='dot '+(i<used?'used':'left');
+    d.appendChild(el);
+  }
+}
+function syncTapsUI(){
+  const el=document.getElementById('tv');
+  el.textContent=taps;el.className='hval';
+  if(taps<=0)el.classList.add('danger');
+  else if(taps<=2)el.classList.add('danger');
+  else if(taps<=4)el.classList.add('warn');
+  rebuildDots();
+}
+
+// ═══════════════════════════════════════════════════════
+// HOLE POSITIONS (safe, away from corners)
+// ═══════════════════════════════════════════════════════
+function holePositions(n,rand){
+  const px=W*0.17, py=PH*0.2;
+  const all=[{x:px,y:py},{x:W-px,y:py},{x:px,y:PH-py},{x:W-px,y:PH-py}];
+  // Shuffle with provided rand fn (deterministic for daily)
+  for(let i=all.length-1;i>0;i--){const j=Math.floor((rand?rand():Math.random())*(i+1));[all[i],all[j]]=[all[j],all[i]];}
+  return all.slice(0,n);
+}
+
+// ═══════════════════════════════════════════════════════
+// START LEVEL
+// ═══════════════════════════════════════════════════════
+function startLevel(randFn){
+  // Cleanup
+  clearTimeout(settleTimer);
+  balls.forEach(b=>World.remove(eng.world,b.body));
+  balls=[];holes=[];vfx=[];sortTimestamps=[];
+  tapsEnabled=true;
+  rebuildWalls();
+
+  const nc=Math.min(2+Math.floor((level-1)/4),4);
+  const bpc=2+Math.floor((level-1)/3);
+  maxTaps=(nc*bpc)+5+Math.max(0,7-Math.floor(level/2));
+  taps=maxTaps;
+
+  const rng=randFn||(()=>Math.random());
+  const ci=[...Array(nc).keys()].sort(()=>rng()-0.5);
+  holePositions(nc,rng).forEach((p,i)=>{
+    holes.push({x:p.x,y:p.y,colorIdx:ci[i],radius:HR(),pulse:0});
+  });
+
+  const br=BR();
+  ci.forEach(c=>{
+    for(let b=0;b<bpc;b++){
+      const a=rng()*Math.PI*2;
+      const d=br*2+rng()*br*4;
+      const body=Bodies.circle(W/2+Math.cos(a)*d,PH/2+Math.sin(a)*d,br,{
+        restitution:0.75,friction:0.01,frictionAir:0.027,mass:1
+      });
+      World.add(eng.world,body);
+      balls.push({body,colorIdx:c,sorted:false});
+    }
+  });
+
+  document.getElementById('lv').textContent=level;
+  document.getElementById('sc').textContent=score;
+  document.getElementById('restart-btn').classList.remove('hidden');
+  syncTapsUI();
+  phase='play';
+
+  // Tutorial on level 1
+  const tut=document.getElementById('tut');
+  if(level===1&&!isDailyMode){tut.classList.remove('off');}
+  else{tut.classList.add('off');}
+}
+
+// ═══════════════════════════════════════════════════════
+// FIX 1: PULSE — taps locked during settling
+// ═══════════════════════════════════════════════════════
+function pulse(tx,ty){
+  if(phase!=='play'||!tapsEnabled)return;
+
+  // Dismiss tutorial on first tap
+  document.getElementById('tut').classList.add('off');
+
+  sfx.tap();
+  haptic(18);
+  taps--;syncTapsUI();
+
+  vfx.push({type:'ripple',x:tx,y:ty,r:5,maxR:140,a:0.6});
+
+  balls.forEach(b=>{
+    if(b.sorted)return;
+    const{x,y}=b.body.position;
+    const dx=x-tx,dy=y-ty,dist=Math.sqrt(dx*dx+dy*dy)||1;
+    const str=0.068/(dist*0.007+0.38);
+    Body.applyForce(b.body,b.body.position,{x:(dx/dist)*str,y:(dy/dist)*str});
+  });
+
+  // FIX: when taps hit 0, enter settling phase — stop taking input,
+  // give balls 2s to finish rolling, THEN evaluate win/fail
+  if(taps<=0){
+    tapsEnabled=false;
+    phase='settling';
+    document.getElementById('tv').textContent='…';
+    settleTimer=setTimeout(()=>{
+      if(phase!=='settling')return;
+      const unsorted=balls.filter(b=>!b.sorted).length;
+      if(unsorted>0)triggerFail(unsorted);
+      else triggerWin();
+    },2000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// FIX 2: SORT CHECK — combo via timestamp window
+// ═══════════════════════════════════════════════════════
+function checkSort(){
+  if(phase!=='play'&&phase!=='settling')return;
+  const now=Date.now();
+  let justSorted=0;
+
+  balls.forEach(b=>{
+    if(b.sorted)return;
+    const{x,y}=b.body.position;
+    holes.forEach(h=>{
+      if(h.colorIdx!==b.colorIdx)return;
+      const dx=x-h.x,dy=y-h.y;
+      if(Math.sqrt(dx*dx+dy*dy)<h.radius*0.72){
+        b.sorted=true;h.pulse=1.5;
+        score+=100+level*15;
+        document.getElementById('sc').textContent=score;
+        sfx.sort(h.colorIdx);
+        haptic([15,10,15]);
+        spawnSortFX(h.x,h.y,PAL[h.colorIdx]);
+        World.remove(eng.world,b.body);
+        sortTimestamps.push(now);
+        justSorted++;
+      }
+    });
+  });
+
+  // Combo: count sorts within last 700ms window
+  if(justSorted>0){
+    const window=700;
+    const recent=sortTimestamps.filter(t=>now-t<window);
+    if(recent.length>=2){
+      sfx.combo();
+      haptic([20,10,20,10,30]);
+      floatMsg('COMBO ×'+recent.length,'#ffaa00');
+      score+=recent.length*250;
+      document.getElementById('sc').textContent=score;
+    }
+  }
+
+  // Check win
+  if(balls.length>0&&balls.every(b=>b.sorted)){
+    clearTimeout(settleTimer);
+    triggerWin();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// WIN
+// ═══════════════════════════════════════════════════════
+function triggerWin(){
+  if(phase==='complete'||phase==='fail')return;
+  phase='complete';streak++;
+  sfx.win();haptic([30,20,30,20,50]);
+
+  const ratio=(maxTaps-taps)/maxTaps;
+  let stars='⭐⭐⭐',bonus='PERFECT! +500';
+  if(ratio>0.85){stars='⭐';bonus='JUST MADE IT';}
+  else if(ratio>0.65){stars='⭐⭐';bonus='WELL DONE';}
+  else{score+=500;}
+
+  const isNewPB=score>personalBest;
+  if(isNewPB){personalBest=score;sfx.pb();haptic([10,10,10,10,10,10,60]);}
+
+  document.getElementById('cstars').textContent=stars;
+  document.getElementById('cbonus').textContent=bonus;
+  const sk=document.getElementById('cstreak');
+  if(streak>=3){sk.style.display='block';sk.textContent=`🔥 ${streak} LEVEL STREAK`;}
+  else sk.style.display='none';
+  const pb=document.getElementById('cpb');
+  pb.style.display=isNewPB?'block':'none';
+
+  document.getElementById('restart-btn').classList.add('hidden');
+  document.getElementById('cs').classList.remove('off');
+}
+
+// ═══════════════════════════════════════════════════════
+// FAIL — with context-aware message
+// ═══════════════════════════════════════════════════════
+function triggerFail(unsorted){
+  if(phase==='complete'||phase==='fail')return;
+  phase='fail';streak=0;
+  sfx.fail();haptic([80,30,40]);shX=12;shY=10;
+
+  const total=balls.length+balls.filter(b=>b.sorted).length;
+  const sorted=balls.filter(b=>b.sorted).length+(total-balls.length);
+  const pct=Math.round((sorted/total)*100);
+
+  document.getElementById('fsub').textContent=pct+'% SORTED';
+  const hints=[
+    'Try tapping CLOSER to a ball for more power',
+    'Tap BETWEEN two balls to split them',
+    'Small taps = precision. Big taps = chaos.',
+    'Aim for the hole — trajectory matters',
+  ];
+  document.getElementById('fhint').textContent='💡 '+hints[level%hints.length];
+  document.getElementById('restart-btn').classList.add('hidden');
+  document.getElementById('fs').classList.remove('off');
+}
+
+// ═══════════════════════════════════════════════════════
+// FLOAT TEXT
+// ═══════════════════════════════════════════════════════
+let _ft=null;
+function floatMsg(msg,color='#fff'){
+  const el=document.getElementById('float');
+  el.textContent=msg;el.style.color=color;el.style.opacity=1;el.style.transition='none';
+  if(_ft)clearTimeout(_ft);
+  _ft=setTimeout(()=>{el.style.transition='opacity 0.6s';el.style.opacity=0;},850);
+}
+
+function spawnSortFX(x,y,color){
+  for(let i=0;i<16;i++){
+    const a=(i/16)*Math.PI*2,sp=2+Math.random()*4.5;
+    vfx.push({type:'spark',x,y,color,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:2+Math.random()*3.5,a:1});
+  }
+  vfx.push({type:'ring',x,y,color,r:10,maxR:HR()*1.3,a:0.9});
+}
+
+// ═══════════════════════════════════════════════════════
+// PERSONAL BEST strip
+// ═══════════════════════════════════════════════════════
+function updatePBStrip(){
+  const el=document.getElementById('pb-strip');
+  el.textContent=personalBest>0?`BEST ${personalBest}`:'';
+}
+
+// ═══════════════════════════════════════════════════════
+// DRAW HELPERS
+// ═══════════════════════════════════════════════════════
+function gc(x,y,r,c,blur,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor=c;ctx.shadowBlur=blur;
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function gr(x,y,r,c,blur,lw,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor=c;ctx.shadowBlur=blur;
+  ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER LOOP
+// ═══════════════════════════════════════════════════════
+let raf=false;
+function draw(){
+  requestAnimationFrame(draw);
+  if(phase==='idle')return;
+
+  shX*=0.78;shY*=0.78;
+  const sx=(shX*(Math.random()*2-1))|0;
+  const sy=(shY*(Math.random()*2-1))|0;
+  ctx.save();ctx.translate(sx,sy);
+
+  // BG
+  ctx.fillStyle='#07070f';ctx.fillRect(-20,-20,W+40,H+40);
+  const cg=ctx.createRadialGradient(W/2,PH/2,0,W/2,PH/2,Math.max(W,PH)*0.65);
+  cg.addColorStop(0,'#0d0d22');cg.addColorStop(1,'transparent');
+  ctx.fillStyle=cg;ctx.fillRect(0,0,W,PH);
+
+  // Settling pulse overlay
+  if(phase==='settling'){
+    ctx.save();ctx.globalAlpha=0.04+0.03*Math.sin(Date.now()*0.01);
+    ctx.fillStyle='#ff6600';ctx.fillRect(0,0,W,PH);ctx.restore();
+  }
+
+  const now=Date.now();
+  const br=BR();
+
+  // Holes
+  holes.forEach(h=>{
+    const c=PAL[h.colorIdx];
+    const p=0.3+0.2*Math.sin(now*0.002+h.colorIdx*1.3);
+    ctx.save();ctx.beginPath();ctx.arc(h.x,h.y,h.radius,0,Math.PI*2);
+    ctx.fillStyle=c+'12';ctx.fill();ctx.restore();
+    gr(h.x,h.y,h.radius,c,18+h.pulse*32,2,p+h.pulse*0.55);
+    h.pulse*=0.83;
+    gc(h.x,h.y,3.5,c,8,0.28+p*0.5);
+  });
+
+  // VFX
+  vfx=vfx.filter(p=>p.a>0.018);
+  vfx.forEach(p=>{
+    if(p.type==='ripple'){p.r+=(p.maxR-p.r)*0.1;p.a*=0.87;gr(p.x,p.y,p.r,'#fff',8,1,p.a*0.22);}
+    else if(p.type==='ring'){p.r+=(p.maxR-p.r)*0.12;p.a*=0.88;gr(p.x,p.y,p.r,p.color,16,2,p.a);}
+    else{p.x+=p.vx;p.y+=p.vy;p.vx*=0.9;p.vy*=0.9;p.a*=0.89;gc(p.x,p.y,p.r,p.color,10,p.a);}
+  });
+
+  // Balls
+  balls.forEach(b=>{
+    if(b.sorted)return;
+    const{x,y}=b.body.position;
+    const c=PAL[b.colorIdx];
+    const v=b.body.velocity;
+    const spd=Math.sqrt(v.x*v.x+v.y*v.y);
+    gc(x,y,br,c,10+spd*5);
+    ctx.save();ctx.globalAlpha=0.4;
+    ctx.beginPath();ctx.arc(x-br*0.28,y-br*0.3,br*0.3,0,Math.PI*2);
+    ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+  });
+
+  ctx.restore();
+  checkSort();
+  updatePBStrip();
+}
+
+// ═══════════════════════════════════════════════════════
+// INPUT
+// ═══════════════════════════════════════════════════════
+canvas.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  pulse(e.clientX,e.clientY);
+},{passive:false});
+
+// ═══════════════════════════════════════════════════════
+// SCREEN BUTTONS
+// ═══════════════════════════════════════════════════════
+function showStart(){
+  ['cs','fs'].forEach(id=>document.getElementById(id).classList.add('off'));
+  document.getElementById('ss').classList.remove('off');
+  document.getElementById('restart-btn').classList.add('hidden');
+  document.getElementById('daily-badge').classList.add('hidden');
+  phase='idle';
+}
+
+document.getElementById('play-btn').addEventListener('click',()=>{
+  document.getElementById('ss').classList.add('off');
+  isDailyMode=false;
+  document.getElementById('daily-badge').classList.add('hidden');
+  level=1;score=0;streak=0;
+  startLevel();
+  if(!raf){raf=true;draw();}
+});
+
+document.getElementById('daily-btn').addEventListener('click',()=>{
+  document.getElementById('ss').classList.add('off');
+  isDailyMode=true;
+  document.getElementById('daily-badge').classList.remove('hidden');
+  level=3;score=0;streak=0; // daily starts at a spicy level
+  const rng=seededRand(dailySeed());
+  startLevel(rng);
+  if(!raf){raf=true;draw();}
+});
+
+document.getElementById('nb').addEventListener('click',()=>{
+  document.getElementById('cs').classList.add('off');
+  level++;
+  const rng=isDailyMode?seededRand(dailySeed()+level):null;
+  startLevel(rng);
+});
+
+document.getElementById('rb').addEventListener('click',()=>{
+  document.getElementById('fs').classList.add('off');
+  score=Math.max(0,score-200);
+  document.getElementById('sc').textContent=score;
+  const rng=isDailyMode?seededRand(dailySeed()+level):null;
+  startLevel(rng);
+});
+
+document.getElementById('fb-quit').addEventListener('click',()=>{
+  document.getElementById('fs').classList.add('off');
+  showStart();
+});
+
+// Mid-level restart
+document.getElementById('restart-btn').addEventListener('click',()=>{
+  if(phase!=='play'&&phase!=='settling')return;
+  clearTimeout(settleTimer);
+  score=Math.max(0,score-100); // small penalty for restart
+  const rng=isDailyMode?seededRand(dailySeed()+level):null;
+  startLevel(rng);
+});
+</script>
+</body>
+</html>
